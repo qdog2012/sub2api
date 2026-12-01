@@ -1,0 +1,34 @@
+# =============================================================================
+# 用官方镜像 + 自己编译的二进制
+# =============================================================================
+# 思路：拉取官方镜像 weishaw/sub2api:latest（自带 alpine 运行时、
+#       pg_dump/psql、tzdata、su-exec、非 root 用户等），
+#       然后把自己编译的二进制「覆盖挂载」到容器里的 /app/sub2api。
+#
+# 这样做的好处：
+#   - 运行时环境完全由官方镜像维护，上游更新系统依赖时自动跟上
+#   - 你只需要替换那一个可执行文件
+#   - 前端已通过 -tags embed 打进二进制，无需额外挂载静态资源
+#
+# 用法（与官方 compose 叠加使用，只覆盖 sub2api 服务）：
+#   docker compose -f deploy/docker-compose.yml \
+#                  -f deploy/docker-compose.binary.yml up -d
+#
+# 或者只跑应用（复用已存在的 PG/Redis 容器）：
+#   docker compose -f deploy/docker-compose.yml \
+#                  -f deploy/docker-compose.binary.yml up -d --no-deps sub2api
+# =============================================================================
+
+services:
+  sub2api:
+    # 官方镜像提供完整的运行时环境
+    image: weishaw/sub2api:latest
+
+    volumes:
+      # 把自己编译的二进制覆盖到镜像内的 /app/sub2api
+      # 路径相对于本文件所在目录；也可用环境变量 SUB2API_BINARY 覆盖
+      - ${SUB2API_BINARY:-../backend/bin/server-linux-amd64}:/app/sub2api:ro
+
+    # 单文件 bind mount 的已知行为：宿主机替换文件（新 inode）后，
+    # 运行中的容器仍指向旧文件。更新二进制后必须重建容器：
+    #   docker compose ... up -d --force-recreate --no-deps sub2api
