@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # =============================================================================
-# sub2api 代理链路 · B 机器安装脚本（中转节点）
+# sub2api 代理链路 · B 机器安装脚本（中转节点，纯 gost）
 # =============================================================================
-# 作用：B 接收 A 转发来的请求，再转发给 C 或 D 两个出口。
+# 作用：B 接收 A 直连转发来的请求，再转发给 C 或 D 两个出口。
+#       不安装 frp，监听在 0.0.0.0 供 A 直接连接。
 #
 # 用法：
 #   sudo bash install-b.sh
 #   # 或非交互传参：
 #   sudo bash install-b.sh \
-#     --addr 127.0.0.1 \
+#     --addr 0.0.0.0 \
 #     --c-host 1.2.3.4 --c-port 1080 --c-user cu --c-pass cp \
 #     --d-host 5.6.7.8 --d-port 1080 --d-user du --d-pass dp \
 #     --auth-user buser --auth-pass 'B端密码'
 #
-# 监听地址默认 127.0.0.1（配合 frp，不对公网暴露）。
-# 若 A 能直连 B，改用 --addr 0.0.0.0，此时务必配合防火墙白名单。
+# 监听地址默认 0.0.0.0（A 需要能连进来）。
+# 务必用防火墙限制只允许 A 的 IP 访问，或改用 --addr 内网IP。
 # =============================================================================
 set -euo pipefail
 
@@ -24,7 +25,7 @@ CONF_DIR="/etc/gost"
 CONF_FILE="${CONF_DIR}/gost.yml"
 
 # ---- 默认值（可被参数覆盖）----
-LISTEN_ADDR="127.0.0.1"
+LISTEN_ADDR="0.0.0.0"
 PORT_C="11080"
 PORT_D="11081"
 AUTH_USER="buser"
@@ -297,6 +298,8 @@ write_config
 setup_systemd
 self_check
 
+PUBLIC_IP="$(curl -sS --connect-timeout 5 -m 10 https://ipinfo.io/ip 2>/dev/null || echo '获取失败')"
+
 cat <<EOF
 
 $(echo -e "\033[32m=== B 机器安装完成 ===\033[0m")
@@ -304,30 +307,18 @@ $(echo -e "\033[32m=== B 机器安装完成 ===\033[0m")
 监听地址   : ${LISTEN_ADDR}:${PORT_C} (→C)  /  ${LISTEN_ADDR}:${PORT_D} (→D)
 认证账号   : ${AUTH_USER}
 认证密码   : ${AUTH_PASS}
+本机公网IP : ${PUBLIC_IP}
 配置文件   : ${CONF_FILE}
 
-$(echo -e "\033[33m接下来配置 B 的 frpc（把这两个端口发布给 A）:\033[0m")
+$(echo -e "\033[33m在 A 机器的脚本里这样填:\033[0m")
+  --b-host ${PUBLIC_IP} --b-port-c ${PORT_C} --b-port-d ${PORT_D} \
+  --b-user ${AUTH_USER} --b-pass '${AUTH_PASS}'
 
-sudo tee /etc/frp/frpc.toml > /dev/null <<'FRPEOF'
-serverAddr = "A的公网IP"
-serverPort = 7000
+$(echo -e "\033[33m务必限制来源 IP（只允许 A 访问）:\033[0m")
+  sudo ufw allow from A的IP to any port ${PORT_C} proto tcp
+  sudo ufw allow from A的IP to any port ${PORT_D} proto tcp
+  sudo ufw deny ${PORT_C}/tcp
+  sudo ufw deny ${PORT_D}/tcp
 
-[[proxies]]
-name = "b-exit-c"
-type = "stcp"
-secretKey = "$(openssl rand -hex 16 2>/dev/null || echo 换成32位随机串1)"
-localIP = "${LISTEN_ADDR}"
-localPort = ${PORT_C}
-allowUsers = ["*"]
-
-[[proxies]]
-name = "b-exit-d"
-type = "stcp"
-secretKey = "$(openssl rand -hex 16 2>/dev/null || echo 换成32位随机串2)"
-localIP = "${LISTEN_ADDR}"
-localPort = ${PORT_D}
-allowUsers = ["*"]
-FRPEOF
-
-$(echo -e "\033[33m注意: 上面两个 secretKey 要记下来，A 机器的 visitor 配置要用同样的值。\033[0m")
+$(echo -e "\033[33m如果 A 和 B 在同一内网，用 --addr 内网IP 重跑本脚本更安全。\033[0m")
 EOF
