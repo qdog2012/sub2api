@@ -4,6 +4,7 @@ import (
 	"net"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -44,7 +45,7 @@ func (p *Proxy) URL() string {
 		Scheme: p.Protocol,
 		Host:   net.JoinHostPort(p.Host, strconv.Itoa(p.Port)),
 	}
-	if p.Username != "" && p.Password != "" {
+	if !strings.EqualFold(p.Protocol, "sni") && p.Username != "" && p.Password != "" {
 		u.User = url.UserPassword(p.Username, p.Password)
 	}
 	return u.String()

@@ -1,6 +1,9 @@
 package proxyutil
 
 import (
+	"context"
+	"errors"
+	"net"
 	"net/http"
 	"net/url"
 	"testing"
@@ -8,6 +11,25 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestConfigureTransportProxy_SNIUsesFixedAddress(t *testing.T) {
+	transport := &http.Transport{}
+	var dialedAddress string
+	dialErr := errors.New("stop dial")
+	transport.DialContext = func(_ context.Context, _ string, address string) (net.Conn, error) {
+		dialedAddress = address
+		return nil, dialErr
+	}
+	proxyURL, err := url.Parse("sni://203.0.113.10:8443")
+	require.NoError(t, err)
+
+	require.NoError(t, ConfigureTransportProxy(transport, proxyURL))
+	_, err = transport.DialContext(context.Background(), "tcp", "api.example.com:443")
+
+	require.ErrorIs(t, err, dialErr)
+	assert.Equal(t, "203.0.113.10:8443", dialedAddress)
+	assert.Nil(t, transport.Proxy)
+}
 
 func TestConfigureTransportProxy_Nil(t *testing.T) {
 	transport := &http.Transport{}

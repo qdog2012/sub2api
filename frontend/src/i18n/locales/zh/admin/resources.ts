@@ -115,6 +115,7 @@ export default {
       protocols: {
         http: 'HTTP',
         https: 'HTTPS',
+        sni: 'SNI（SSL 端口）',
         socks5: 'SOCKS5',
         socks5h: 'SOCKS5H (远程 DNS)',
       },
@@ -122,6 +123,9 @@ export default {
       protocol: '协议',
       host: '主机',
       port: '端口',
+      sniIp: 'IP 地址',
+      sniPort: 'SSL 端口',
+      sniModeHint: 'SNI 模式会将所有 HTTPS 域名请求固定连接到此 IP 和 SSL 端口，同时保留原域名用于 TLS SNI。',
       username: '用户名（可选）',
       password: '密码（可选）',
       status: '状态',
@@ -130,7 +134,9 @@ export default {
       leaveEmptyToKeep: '留空保持不变',
       form: {
         hostPlaceholder: '请输入主机地址',
-        portPlaceholder: '请输入端口'
+        portPlaceholder: '请输入端口',
+        sniIpPlaceholder: '请输入 IP 地址',
+        sniPortPlaceholder: '请输入 SSL 端口'
       },
       noProxiesYet: '暂无代理',
       createFirstProxy: '添加您的第一个代理以开始使用。',
@@ -161,8 +167,8 @@ export default {
       batchAdd: '快捷添加',
       batchInput: '代理列表',
       batchInputPlaceholder:
-        "每行输入一个代理，支持以下格式：\nsocks5://user:pass{'@'}192.168.1.1:1080\nhttp://192.168.1.1:8080\nhttps://user:pass{'@'}proxy.example.com:443",
-      batchInputHint: "支持 http、https、socks5 协议，格式：协议://[用户名:密码{'@'}]主机:端口",
+        "每行输入一个代理，支持以下格式：\nsocks5://user:pass{'@'}192.168.1.1:1080\nhttp://192.168.1.1:8080\nsni://203.0.113.10:443\nhttps://user:pass{'@'}proxy.example.com:443",
+      batchInputHint: "支持 http、https、sni、socks5 协议，格式：协议://[用户名:密码{'@'}]主机:端口",
       parsedCount: '有效 {count} 个',
       invalidCount: '无效 {count} 个',
       duplicateCount: '重复 {count} 个',

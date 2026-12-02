@@ -23,6 +23,17 @@ func TestProxyURL(t *testing.T) {
 			want: "http://proxy.example.com:8080",
 		},
 		{
+			name: "SNI uses the configured address without proxy auth",
+			proxy: Proxy{
+				Protocol: "sni",
+				Host:     "203.0.113.10",
+				Port:     443,
+				Username: "ignored",
+				Password: "ignored",
+			},
+			want: "sni://203.0.113.10:443",
+		},
+		{
 			name: "with auth",
 			proxy: Proxy{
 				Protocol: "socks5",

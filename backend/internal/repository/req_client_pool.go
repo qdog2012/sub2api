@@ -1,7 +1,9 @@
 package repository
 
 import (
+	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -15,7 +17,7 @@ import (
 
 // reqClientOptions 定义 req 客户端的构建参数
 type reqClientOptions struct {
-	ProxyURL    string        // 代理 URL（支持 http/https/socks5）
+	ProxyURL    string        // 代理 URL（支持 http/https/sni/socks5）
 	Timeout     time.Duration // 请求超时时间
 	Impersonate bool          // 是否模拟浏览器指纹（当前为 Firefox，Chrome 伪装会被 chatgpt.com 的 Cloudflare 质询）
 	ForceHTTP2  bool          // 是否强制使用 HTTP/2
@@ -34,6 +36,35 @@ type reqClientOptions struct {
 // 2. 复用底层连接池，减少 TLS 握手开销
 // 3. LoadOrStore 保证并发安全，避免重复创建
 var sharedReqClients sync.Map
+
+// configureReqClientProxy applies the shared proxy URL semantics to req.Client.
+// req's SetProxyURL only installs an HTTP proxy callback, so SNI needs to use
+// the underlying transport's dial hook to preserve the request hostname while
+// connecting to the configured IP:port.
+func configureReqClientProxy(client *req.Client, raw string) error {
+	trimmed, parsed, err := proxyurl.Parse(raw)
+	if err != nil {
+		return err
+	}
+	if parsed == nil {
+		return nil
+	}
+	transport := client.GetTransport()
+	if strings.EqualFold(parsed.Scheme, "sni") {
+		fixedAddr := parsed.Host
+		baseDialContext := transport.DialContext
+		if baseDialContext == nil {
+			baseDialContext = (&net.Dialer{}).DialContext
+		}
+		transport.Proxy = nil
+		transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return baseDialContext(ctx, network, fixedAddr)
+		}
+		return nil
+	}
+	client.SetProxyURL(trimmed)
+	return nil
+}
 
 // getSharedReqClient 获取共享的 req 客户端实例
 // 性能优化：相同配置复用同一客户端，避免重复创建
@@ -57,12 +88,8 @@ func getSharedReqClient(opts reqClientOptions) (*req.Client, error) {
 		// 在同一出口 IP 下稳定通过，故改用 Firefox 指纹。
 		client = client.ImpersonateFirefox()
 	}
-	trimmed, _, err := proxyurl.Parse(opts.ProxyURL)
-	if err != nil {
+	if err := configureReqClientProxy(client, opts.ProxyURL); err != nil {
 		return nil, err
-	}
-	if trimmed != "" {
-		client.SetProxyURL(trimmed)
 	}
 	client = instrumentReqClient(client)
 

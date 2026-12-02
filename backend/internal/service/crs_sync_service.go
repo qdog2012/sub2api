@@ -1226,7 +1226,7 @@ func (s *CRSSyncService) mapOrCreateProxy(ctx context.Context, enabled bool, cac
 	if protocol == "" || host == "" || port <= 0 {
 		return nil, nil
 	}
-	if protocol != "http" && protocol != "https" && protocol != "socks5" {
+	if protocol != "http" && protocol != "https" && protocol != "sni" && protocol != "socks5" {
 		return nil, nil
 	}
 

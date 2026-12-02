@@ -2,6 +2,7 @@
 //
 // 支持的代理协议：
 //   - HTTP/HTTPS: 通过 Transport.Proxy 设置
+//   - SNI: 固定拨号到配置的 IP:端口，同时保留请求域名用于 TLS SNI
 //   - SOCKS5: 通过 Transport.DialContext 设置（客户端本地解析 DNS）
 //   - SOCKS5H: 通过 Transport.DialContext 设置（代理端远程解析 DNS，推荐）
 //
@@ -43,6 +44,7 @@ var socks5ForwardDialer = &net.Dialer{
 //
 // 支持的协议：
 //   - http/https: 设置 transport.Proxy
+//   - sni: 设置 transport.DialContext，将所有目标固定拨号到配置地址
 //   - socks5: 设置 transport.DialContext（客户端本地解析 DNS）
 //   - socks5h: 设置 transport.DialContext（代理端远程解析 DNS，推荐）
 //
@@ -61,6 +63,21 @@ func ConfigureTransportProxy(transport *http.Transport, proxyURL *url.URL) error
 	switch scheme {
 	case "http", "https":
 		transport.Proxy = http.ProxyURL(proxyURL)
+		return nil
+
+	case "sni":
+		// Keep the original request host intact. net/http uses it for the
+		// Host header and TLS ServerName, while this dialer only changes the
+		// TCP destination to the configured IP:port.
+		fixedAddr := proxyURL.Host
+		baseDialContext := transport.DialContext
+		if baseDialContext == nil {
+			baseDialContext = (&net.Dialer{}).DialContext
+		}
+		transport.Proxy = nil
+		transport.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
+			return baseDialContext(ctx, network, fixedAddr)
+		}
 		return nil
 
 	case "socks5", "socks5h":

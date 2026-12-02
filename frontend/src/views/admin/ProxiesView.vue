@@ -443,29 +443,35 @@
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
+            <label class="input-label">{{ createForm.protocol === 'sni' ? t('admin.proxies.sniIp') : t('admin.proxies.host') }}</label>
             <input
               v-model="createForm.host"
               type="text"
               required
-              :placeholder="t('admin.proxies.form.hostPlaceholder')"
+              :placeholder="createForm.protocol === 'sni' ? t('admin.proxies.form.sniIpPlaceholder') : t('admin.proxies.form.hostPlaceholder')"
               class="input"
             />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
+            <label class="input-label">{{ createForm.protocol === 'sni' ? t('admin.proxies.sniPort') : t('admin.proxies.port') }}</label>
             <input
               v-model.number="createForm.port"
               type="number"
               required
               min="1"
               max="65535"
-              :placeholder="t('admin.proxies.form.portPlaceholder')"
+              :placeholder="createForm.protocol === 'sni' ? t('admin.proxies.form.sniPortPlaceholder') : t('admin.proxies.form.portPlaceholder')"
               class="input"
             />
           </div>
         </div>
-        <div>
+        <p
+          v-if="createForm.protocol === 'sni'"
+          class="input-hint"
+        >
+          {{ t('admin.proxies.sniModeHint') }}
+        </p>
+        <div v-if="createForm.protocol !== 'sni'">
           <label class="input-label">{{ t('admin.proxies.username') }}</label>
           <input
             v-model="createForm.username"
@@ -474,7 +480,7 @@
             :placeholder="t('admin.proxies.optionalAuth')"
           />
         </div>
-        <div>
+        <div v-if="createForm.protocol !== 'sni'">
           <label class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
             <input
@@ -683,11 +689,17 @@
         </div>
         <div class="grid grid-cols-2 gap-4">
           <div>
-            <label class="input-label">{{ t('admin.proxies.host') }}</label>
-            <input v-model="editForm.host" type="text" required class="input" />
+            <label class="input-label">{{ editForm.protocol === 'sni' ? t('admin.proxies.sniIp') : t('admin.proxies.host') }}</label>
+            <input
+              v-model="editForm.host"
+              type="text"
+              required
+              class="input"
+              :placeholder="editForm.protocol === 'sni' ? t('admin.proxies.form.sniIpPlaceholder') : undefined"
+            />
           </div>
           <div>
-            <label class="input-label">{{ t('admin.proxies.port') }}</label>
+            <label class="input-label">{{ editForm.protocol === 'sni' ? t('admin.proxies.sniPort') : t('admin.proxies.port') }}</label>
             <input
               v-model.number="editForm.port"
               type="number"
@@ -695,14 +707,21 @@
               min="1"
               max="65535"
               class="input"
+              :placeholder="editForm.protocol === 'sni' ? t('admin.proxies.form.sniPortPlaceholder') : undefined"
             />
           </div>
         </div>
-        <div>
+        <p
+          v-if="editForm.protocol === 'sni'"
+          class="input-hint"
+        >
+          {{ t('admin.proxies.sniModeHint') }}
+        </p>
+        <div v-if="editForm.protocol !== 'sni'">
           <label class="input-label">{{ t('admin.proxies.username') }}</label>
           <input v-model="editForm.username" type="text" class="input" />
         </div>
-        <div>
+        <div v-if="editForm.protocol !== 'sni'">
           <label class="input-label">{{ t('admin.proxies.password') }}</label>
           <div class="relative">
             <input
@@ -1013,6 +1032,7 @@ const protocolOptions = computed(() => [
   { value: '', label: t('admin.proxies.allProtocols') },
   { value: 'http', label: 'HTTP' },
   { value: 'https', label: 'HTTPS' },
+  { value: 'sni', label: t('admin.proxies.protocols.sni') },
   { value: 'socks5', label: 'SOCKS5' },
   { value: 'socks5h', label: 'SOCKS5H' }
 ])
@@ -1028,6 +1048,7 @@ const statusOptions = computed(() => [
 const protocolSelectOptions = computed(() => [
   { value: 'http', label: t('admin.proxies.protocols.http') },
   { value: 'https', label: t('admin.proxies.protocols.https') },
+  { value: 'sni', label: t('admin.proxies.protocols.sni') },
   { value: 'socks5', label: t('admin.proxies.protocols.socks5') },
   { value: 'socks5h', label: t('admin.proxies.protocols.socks5h') }
 ])
@@ -1294,11 +1315,11 @@ const parseProxyUrl = (
   const trimmed = line.trim()
   if (!trimmed) return null
 
-  // Regex to parse proxy URL (supports http, https, socks5, socks5h).
+  // Regex to parse proxy URL (supports http, https, sni, socks5, socks5h).
   // Host alternatives: [bracketed-IPv6] | hostname/IPv4 (colon-free, so the
   // match stops before the final :port).
   const regex =
-    /^(https?|socks5h?):\/\/(?:([^:@\[\]]+):([^@\[\]]+)@)?(\[[0-9a-f:.]+\]|[^:\[\]]+):(\d+)$/i
+    /^(https?|sni|socks5h?):\/\/(?:([^:@\[\]]+):([^@\[\]]+)@)?(\[[0-9a-f:.]+\]|[^:\[\]]+):(\d+)$/i
   const match = trimmed.match(regex)
 
   if (!match) return null
@@ -1396,8 +1417,8 @@ const handleCreateProxy = async () => {
       protocol: createForm.protocol,
       host: createForm.host.trim(),
       port: createForm.port,
-      username: createForm.username.trim() || null,
-      password: createForm.password.trim() || null,
+      username: createForm.protocol === 'sni' ? null : createForm.username.trim() || null,
+      password: createForm.protocol === 'sni' ? null : createForm.password.trim() || null,
       expires_at: createForm.expires_at ? Math.floor(new Date(createForm.expires_at).getTime() / 1000) : null,
       fallback_mode: createForm.fallback_mode,
       backup_proxy_id: createForm.fallback_mode === 'proxy' ? createForm.backup_proxy_id : null,
@@ -1461,7 +1482,7 @@ const handleUpdateProxy = async () => {
       protocol: editForm.protocol,
       host: editForm.host.trim(),
       port: editForm.port,
-      username: editForm.username.trim(),
+      username: editForm.protocol === 'sni' ? '' : editForm.username.trim(),
       status: editForm.status,
       expires_at: editForm.expires_at ? Math.floor(new Date(editForm.expires_at).getTime() / 1000) : null,
       fallback_mode: editForm.fallback_mode,
@@ -1469,8 +1490,10 @@ const handleUpdateProxy = async () => {
       expiry_warn_days: editForm.expiry_warn_days,
     }
 
-    // Only include password if user actually modified the field
-    if (editPasswordDirty.value) {
+    // SNI has no proxy authentication. Clear credentials when switching to it.
+    if (editForm.protocol === 'sni') {
+      updateData.password = ''
+    } else if (editPasswordDirty.value) {
       updateData.password = editForm.password.trim()
     }
 
@@ -2040,7 +2063,8 @@ function buildAuthPart(row: any): string {
 }
 
 function buildProxyUrl(row: any): string {
-  return `${row.protocol}://${buildAuthPart(row)}${row.host}:${row.port}`
+  const authPart = row.protocol === 'sni' ? '' : buildAuthPart(row)
+  return `${row.protocol}://${authPart}${row.host}:${row.port}`
 }
 
 function getCopyFormats(row: any) {

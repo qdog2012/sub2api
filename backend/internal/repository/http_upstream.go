@@ -1481,6 +1481,15 @@ func buildUpstreamTransportWithTLSFingerprint(settings poolSettings, proxyURL *u
 	} else {
 		scheme := strings.ToLower(proxyURL.Scheme)
 		switch scheme {
+		case "sni":
+			// SNI mode dials the configured IP:port while the original request
+			// address is passed to performTLSHandshake, preserving its SNI name.
+			fixedAddr := proxyURL.Host
+			dialer := newUpstreamDialer()
+			fingerprintDialer := tlsfingerprint.NewDialer(profile, func(ctx context.Context, network, _ string) (net.Conn, error) {
+				return dialer.DialContext(ctx, network, fixedAddr)
+			})
+			transport.DialTLSContext = fingerprintDialer.DialTLSContext
 		case "socks5", "socks5h":
 			// SOCKS5 代理：使用 SOCKS5ProxyDialer
 			slog.Debug("tls_fingerprint_transport_socks5", "proxy", proxyURL.Host)

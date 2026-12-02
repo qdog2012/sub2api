@@ -7,11 +7,13 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/config"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/httpclient"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/proxyurl"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 )
 
@@ -95,7 +97,7 @@ func (s *proxyProbeService) ProbeProxy(ctx context.Context, proxyURL string) (*s
 	var lastErr error
 	if len(s.configuredProbeURLs) > 0 {
 		for _, probe := range s.configuredProbeURLs {
-			exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probe.url, probe.parser)
+			exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probeURLForProxy(proxyURL, probe.url), probe.parser)
 			if err == nil {
 				return exitInfo, latencyMs, nil
 			}
@@ -105,7 +107,7 @@ func (s *proxyProbeService) ProbeProxy(ctx context.Context, proxyURL string) (*s
 	}
 
 	for _, probe := range probeURLs {
-		exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probe.url, probe.parser)
+		exitInfo, latencyMs, err := s.probeWithURL(ctx, client, probeURLForProxy(proxyURL, probe.url), probe.parser)
 		if err == nil {
 			return exitInfo, latencyMs, nil
 		}
@@ -113,6 +115,22 @@ func (s *proxyProbeService) ProbeProxy(ctx context.Context, proxyURL string) (*s
 	}
 
 	return nil, 0, fmt.Errorf("all probe URLs failed, last error: %w", lastErr)
+}
+
+// probeURLForProxy upgrades built-in HTTP probe targets for SNI mode because
+// the configured destination is an SSL port. The request host remains the
+// probe domain, so the TLS handshake still sends the correct SNI value.
+func probeURLForProxy(proxyURL, target string) string {
+	_, parsedProxy, err := proxyurl.Parse(proxyURL)
+	if err != nil || parsedProxy == nil || !strings.EqualFold(parsedProxy.Scheme, "sni") {
+		return target
+	}
+	parsedTarget, err := url.Parse(target)
+	if err != nil || !strings.EqualFold(parsedTarget.Scheme, "http") {
+		return target
+	}
+	parsedTarget.Scheme = "https"
+	return parsedTarget.String()
 }
 
 func (s *proxyProbeService) probeWithURL(ctx context.Context, client *http.Client, url string, parser string) (*service.ProxyExitInfo, int64, error) {

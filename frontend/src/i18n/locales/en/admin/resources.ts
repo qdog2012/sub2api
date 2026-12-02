@@ -81,6 +81,7 @@ export default {
       protocols: {
         http: 'HTTP',
         https: 'HTTPS',
+        sni: 'SNI (SSL port)',
         socks5: 'SOCKS5',
         socks5h: 'SOCKS5H (Remote DNS)'
       },
@@ -143,6 +144,9 @@ export default {
       protocol: 'Protocol',
       host: 'Host',
       port: 'Port',
+      sniIp: 'IP address',
+      sniPort: 'SSL port',
+      sniModeHint: 'SNI mode sends all HTTPS domain requests to this IP and SSL port while preserving the original domain as the TLS SNI name.',
       username: 'Username (Optional)',
       password: 'Password (Optional)',
       status: 'Status',
@@ -151,7 +155,9 @@ export default {
       optionalAuth: 'Optional authentication',
       form: {
         hostPlaceholder: 'proxy.example.com',
-        portPlaceholder: '8080'
+        portPlaceholder: '8080',
+        sniIpPlaceholder: 'Enter IP address',
+        sniPortPlaceholder: 'Enter SSL port'
       },
       noProxiesYet: 'No proxies yet',
       createFirstProxy: 'Create your first proxy to route traffic through it.',
@@ -160,9 +166,9 @@ export default {
       batchAdd: 'Quick Add',
       batchInput: 'Proxy List',
       batchInputPlaceholder:
-        "Enter one proxy per line in the following formats:\nsocks5://user:pass{'@'}192.168.1.1:1080\nhttp://192.168.1.1:8080\nhttps://user:pass{'@'}proxy.example.com:443",
+        "Enter one proxy per line in the following formats:\nsocks5://user:pass{'@'}192.168.1.1:1080\nhttp://192.168.1.1:8080\nsni://203.0.113.10:443\nhttps://user:pass{'@'}proxy.example.com:443",
       batchInputHint:
-        "Supports http, https, socks5 protocols. Format: protocol://[user:pass{'@'}]host:port",
+        "Supports http, https, sni, and socks5 protocols. Format: protocol://[user:pass{'@'}]host:port",
       parsedCount: '{count} valid',
       invalidCount: '{count} invalid',
       duplicateCount: '{count} duplicate',
