@@ -15,7 +15,7 @@
 #
 # 构建命令（在仓库根目录执行）：
 #   docker build -f deploy/Dockerfile.custom \
-#     -t sub2api:latest -t sub2api:0.2.23 .
+#     -t sub2api:latest -t sub2api:0.2.27 .
 # =============================================================================
 
 ARG ALPINE_IMAGE=alpine:3.21

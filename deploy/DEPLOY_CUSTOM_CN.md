@@ -65,7 +65,7 @@ $env:CGO_ENABLED="0"; $env:GOOS="linux"; $env:GOARCH="amd64"
 $env:GOPROXY="https://goproxy.cn,direct"
 $env:GOSUMDB="sum.golang.google.cn"
 go build -tags embed -trimpath `
-  -ldflags="-s -w -X main.Version=0.2.23 -X main.Commit=my-main -X main.BuildType=release" `
+  -ldflags="-s -w -X main.Version=0.2.27 -X main.Commit=my-main -X main.BuildType=release" `
   -o bin/server-linux-amd64 ./cmd/server
 cd ..
 ```
@@ -84,7 +84,7 @@ $b -join ','   # 应为 127,69,76,70
 ```bash
 # WSL/服务器上直接跑，应输出版本日志
 ./backend/bin/server-linux-amd64 --version
-# Sub2API 0.2.23 (commit: my-main, built: ...)
+# Sub2API 0.2.27 (commit: my-main, built: ...)
 ```
 
 ---
@@ -95,20 +95,20 @@ $b -join ','   # 应为 127,69,76,70
 
 ```bash
 docker build --platform linux/amd64 -f deploy/Dockerfile.custom \
-  -t sub2api-custom:latest -t sub2api-custom:0.2.23 .
+  -t sub2api-custom:latest -t sub2api-custom:0.2.27 .
 ```
 
 ### 3.2 导出并压缩
 
 ```bash
-docker save sub2api-custom:latest sub2api-custom:0.2.23 | gzip -1 > sub2api-custom-0.2.23.tar.gz
-ls -lh sub2api-custom-0.2.23.tar.gz     # 约 80–120 MB
+docker save sub2api-custom:latest sub2api-custom:0.2.27 | gzip -1 > sub2api-custom-0.2.27.tar.gz
+ls -lh sub2api-custom-0.2.27.tar.gz     # 约 80–120 MB
 ```
 
 ### 3.3 传到服务器
 
 ```bash
-scp sub2api-custom-0.2.23.tar.gz user@your-server:/tmp/
+scp sub2api-custom-0.2.27.tar.gz user@your-server:/tmp/
 ```
 
 ---
@@ -172,7 +172,7 @@ grep ADMIN_PASSWORD .env
 
 ```bash
 cd /opt/sub2api
-docker load -i /tmp/sub2api-custom-0.2.23.tar.gz
+docker load -i /tmp/sub2api-custom-0.2.27.tar.gz
 
 # 前台先跑一次，方便看首次初始化日志
 docker compose -f docker-compose.custom.yml up -d
@@ -219,7 +219,7 @@ bash update-custom.sh "sub2api-custom-${VERSION}.tar.gz"
 
 ```bash
 cd /opt/sub2api
-docker load -i sub2api-custom-0.2.24.tar.gz
+docker load -i sub2api-custom-0.2.27.tar.gz
 docker compose -f docker-compose.custom.yml up -d --force-recreate --no-deps sub2api
 docker compose -f docker-compose.custom.yml logs -f sub2api
 ```
