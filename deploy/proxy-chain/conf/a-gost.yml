@@ -1,0 +1,88 @@
+# =============================================================================
+# A 总入口节点 · gost 配置
+# =============================================================================
+# 放到：/etc/gost/gost.yml
+#
+# 作用：对 sub2api 暴露两个端口，分别固定转发到 B 的 C/D 出口。
+#
+# 流量路径：
+#   sub2api → A:18080 → B:11080 → C:1080 → 目标网站
+#   sub2api → A:18081 → B:11081 → D:1080 → 目标网站
+#
+# 必改 4 处（搜 "← 改"）：
+#   B的IP
+#   B_PASS（与 B 配置里 handler.auth.password 一致）
+#   AUTH_PASS（sub2api 连 A 用的密码）
+#   以及 A_BIND（对 sub2api 监听的地址）
+#
+# 修改后：
+#   sudo chmod 600 /etc/gost/gost.yml
+#   sudo systemctl restart gost
+#
+# 验证（在 A 上执行）：
+#   curl -x socks5h://auser:A端密码@127.0.0.1:18080 -sS https://ipinfo.io/ip
+#   curl -x socks5h://auser:A端密码@127.0.0.1:18081 -sS https://ipinfo.io/ip
+# =============================================================================
+
+services:
+  # ── 对 sub2api 提供的 C 出口 ──
+  - name: entry-c
+    # ← 改：绑内网网卡避免公网暴露，如 "192.168.1.5:18080"
+    #      如果不确定，先用 0.0.0.0，测通后再收紧
+    addr: "0.0.0.0:18080"
+    handler:
+      type: socks5
+      auth:
+        username: 'auser'              # ← 改：sub2api 连 A 用的用户名
+        password: 'ChangeMe_A_StrongPassword_111'   # ← 改
+      chain: chain-c
+    listener:
+      type: tcp
+
+  # ── 对 sub2api 提供的 D 出口 ──
+  - name: entry-d
+    addr: "0.0.0.0:18081"
+    handler:
+      type: socks5
+      auth:
+        username: 'auser'
+        password: 'ChangeMe_A_StrongPassword_111'
+      chain: chain-d
+    listener:
+      type: tcp
+
+chains:
+  # ── 转发到 B 的 C 端口 ──
+  - name: chain-c
+    hops:
+      - name: hop-b-c
+        nodes:
+          - name: node-b-c
+            addr: "B的IP:11080"         # ← 改：B 机器的 IP
+            connector:
+              type: socks5
+              auth:
+                username: 'buser'       # ← 改：与 B 的 handler.auth.username 一致
+                password: 'ChangeMe_B_StrongPassword_456'   # ← 改
+            dialer:
+              type: tcp
+
+  # ── 转发到 B 的 D 端口 ──
+  - name: chain-d
+    hops:
+      - name: hop-b-d
+        nodes:
+          - name: node-b-d
+            addr: "B的IP:11081"         # ← 改：B 机器的 IP
+            connector:
+              type: socks5
+              auth:
+                username: 'buser'
+                password: 'ChangeMe_B_StrongPassword_456'
+            dialer:
+              type: tcp
+
+log:
+  level: info
+  format: text
+  output: stdout

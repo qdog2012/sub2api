@@ -1,0 +1,39 @@
+# =============================================================================
+# gost systemd 服务（A / B / C / D 通用）
+# =============================================================================
+# 放到：/etc/systemd/system/gost.service
+#
+# 启用：
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gost
+#
+# 查看状态：
+#   sudo systemctl status gost
+#   sudo journalctl -u gost -f
+# =============================================================================
+
+[Unit]
+Description=GOST Proxy Service
+Documentation=https://gost.run
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/gost -C /etc/gost/gost.yml
+Restart=on-failure
+RestartSec=5s
+LimitNOFILE=1048576
+
+# ---- 基础加固 ----
+# 禁止提权
+NoNewPrivileges=true
+# 独立 /tmp，防止信息泄露
+PrivateTmp=true
+# 系统目录只读（/etc 可写是因为要读配置，但运行时不改）
+ProtectSystem=full
+# 禁止访问 /home 和 /root
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

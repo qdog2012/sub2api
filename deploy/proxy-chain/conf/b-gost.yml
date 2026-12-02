@@ -1,0 +1,94 @@
+# =============================================================================
+# B 中转节点 · gost 配置
+# =============================================================================
+# 放到：/etc/gost/gost.yml
+#
+# 作用：接收 A 转发来的请求，再分发到 C 或 D。
+#
+# 流量路径：
+#   A → B:11080 → C:1080 → 目标网站
+#   A → B:11081 → D:1080 → 目标网站
+#
+# 必改 4 处（搜 "← 改"）：
+#   C_ip / C_user / C_pass
+#   D_ip / D_user / D_pass
+#   以及下面的 AUTH_PASS（A 连 B 用的密码）
+#
+# 修改后：
+#   sudo chmod 600 /etc/gost/gost.yml
+#   sudo systemctl restart gost
+#
+# 验证（在 B 上执行）：
+#   curl -x socks5h://buser:B端密码@127.0.0.1:11080 -sS https://ipinfo.io/ip
+#   curl -x socks5h://buser:B端密码@127.0.0.1:11081 -sS https://ipinfo.io/ip
+#   两个 IP 必须不同，否则说明 C/D 配重了
+# =============================================================================
+
+services:
+  # ── 出口 C ──
+  - name: to-c
+    # 0.0.0.0 让 A 能连进来
+    # 若 A 和 B 同内网，改内网 IP 更安全
+    addr: "0.0.0.0:11080"
+    handler:
+      type: socks5
+      auth:
+        username: 'buser'              # ← 改：A 连 B 用的用户名
+        password: 'ChangeMe_B_StrongPassword_456'   # ← 改：A 连 B 用的密码
+      chain: chain-c
+    listener:
+      type: tcp
+
+  # ── 出口 D ──
+  - name: to-d
+    addr: "0.0.0.0:11081"
+    handler:
+      type: socks5
+      auth:
+        username: 'buser'              # 同上，与 C 共用
+        password: 'ChangeMe_B_StrongPassword_456'
+      chain: chain-d
+    listener:
+      type: tcp
+
+chains:
+  # ── 转发到 C ──
+  - name: chain-c
+    hops:
+      - name: hop-c
+        nodes:
+          - name: node-c
+            addr: "C的IP:1080"          # ← 改：C 机器的 IP
+            connector:
+              type: socks5
+              auth:
+                username: 'cu'          # ← 改：C 上的用户名
+                password: 'ChangeMe_C_StrongPassword_123'   # ← 改：C 上的密码
+              metadata:
+                # 关键：C 如果不是 gost（如 3proxy/dante/ssh -D），必须 true
+                # 如果 C 也是用同一套 gost 配置，改成 false 可启用加密
+                notls: true
+            dialer:
+              type: tcp
+
+  # ── 转发到 D ──
+  - name: chain-d
+    hops:
+      - name: hop-d
+        nodes:
+          - name: node-d
+            addr: "D的IP:1080"          # ← 改：D 机器的 IP
+            connector:
+              type: socks5
+              auth:
+                username: 'du'          # ← 改：D 上的用户名
+                password: 'ChangeMe_D_StrongPassword_789'   # ← 改：D 上的密码
+              metadata:
+                notls: true
+            dialer:
+              type: tcp
+
+log:
+  level: info
+  format: text
+  output: stdout

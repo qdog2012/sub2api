@@ -1,0 +1,39 @@
+# =============================================================================
+# C / D 出口节点 · gost 配置
+# =============================================================================
+# 放到：/etc/gost/gost.yml
+#
+# 作用：作为最终出口代理。B 转发过来的请求从这里出去访问目标网站。
+#
+# C 和 D 用同一份配置，只需改两处：
+#   1. 端口（如果同机部署才需要改；不同机器都用 1080 即可）
+#   2. username / password（必须不同，方便区分和隔离）
+#
+# 修改后：
+#   sudo chmod 600 /etc/gost/gost.yml
+#   sudo systemctl restart gost
+#
+# 验证：
+#   curl -x socks5h://用户名:密码@127.0.0.1:1080 -sS https://ipinfo.io/ip
+# =============================================================================
+
+services:
+  - name: socks5-exit
+    # 0.0.0.0 = 监听所有网卡，B 才能连进来
+    # 若 C/D 与 B 在同一内网，改成内网 IP 更安全，如 "192.168.1.10:1080"
+    addr: "0.0.0.0:1080"
+    handler:
+      type: socks5
+      auth:
+        username: 'cu'          # ← 改：C 用 cu，D 用 du
+        password: 'ChangeMe_C_StrongPassword_123'   # ← 改：用 openssl rand -hex 16 生成
+      metadata:
+        # 启用 UDP 转发（可选，AI API 场景用不到，关掉也行）
+        udp: true
+    listener:
+      type: tcp
+
+log:
+  level: info
+  format: text
+  output: stdout
