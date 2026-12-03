@@ -57,11 +57,6 @@ class ReleaseMatrixTest(unittest.TestCase):
         self.assertNotIn({'goos': 'windows', 'goarch': 'arm64'}, full)
         self.assertEqual(release.targets(True), [{'goos': 'linux', 'goarch': 'amd64'}])
 
-    def test_branch_version_suffix_is_accepted(self):
-        version = '9.8.7.12031007'
-        self.assertTrue(release.VERSION_RE.fullmatch(version))
-        self.assertIn(version, release.archive_name(version, release.targets(True)[0]))
-
     def test_leaf_keeps_packaging_and_selects_only_one_target(self):
         original = release.config()
         release.generate_config(argparse.Namespace(mode='build', simple=False, goos='darwin', goarch='arm64', output='leaf.yaml'))

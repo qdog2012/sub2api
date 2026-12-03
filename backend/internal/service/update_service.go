@@ -64,15 +64,21 @@ type UpdateService struct {
 	cache          UpdateCache
 	githubClient   GitHubReleaseClient
 	currentVersion string
+	buildDate      string
 	buildType      string // "source" for manual builds, "release" for CI builds
 }
 
 // NewUpdateService creates a new UpdateService
-func NewUpdateService(cache UpdateCache, githubClient GitHubReleaseClient, version, buildType string) *UpdateService {
+func NewUpdateService(cache UpdateCache, githubClient GitHubReleaseClient, version, buildType string, buildDate ...string) *UpdateService {
+	date := ""
+	if len(buildDate) > 0 {
+		date = buildDate[0]
+	}
 	return &UpdateService{
 		cache:          cache,
 		githubClient:   githubClient,
 		currentVersion: version,
+		buildDate:      date,
 		buildType:      buildType,
 	}
 }
@@ -86,6 +92,7 @@ type UpdateInfo struct {
 	Cached         bool         `json:"cached"`
 	Warning        string       `json:"warning,omitempty"`
 	BuildType      string       `json:"build_type"` // "source" or "release"
+	BuildDate      string       `json:"build_date,omitempty"`
 }
 
 // ReleaseInfo contains GitHub release details
@@ -152,6 +159,7 @@ func (s *UpdateService) CheckUpdate(ctx context.Context, force bool) (*UpdateInf
 			HasUpdate:      false,
 			Warning:        err.Error(),
 			BuildType:      s.buildType,
+			BuildDate:      s.buildDate,
 		}, nil
 	}
 
@@ -429,6 +437,7 @@ func (s *UpdateService) fetchLatestRelease(ctx context.Context) (*UpdateInfo, er
 		},
 		Cached:    false,
 		BuildType: s.buildType,
+		BuildDate: s.buildDate,
 	}, nil
 }
 
@@ -619,6 +628,7 @@ func (s *UpdateService) getFromCache(ctx context.Context) (*UpdateInfo, error) {
 		ReleaseInfo:    cached.ReleaseInfo,
 		Cached:         true,
 		BuildType:      s.buildType,
+		BuildDate:      s.buildDate,
 	}, nil
 }
 

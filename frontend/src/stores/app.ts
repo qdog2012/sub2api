@@ -40,6 +40,7 @@ export const useAppStore = defineStore('app', () => {
   const versionLoading = ref<boolean>(false)
   const currentVersion = ref<string>('')
   const latestVersion = ref<string>('')
+  const buildDate = ref<string>('')
   const hasUpdate = ref<boolean>(false)
   const buildType = ref<string>('source')
   const releaseInfo = ref<ReleaseInfo | null>(null)
@@ -246,6 +247,7 @@ export const useAppStore = defineStore('app', () => {
       return {
         current_version: currentVersion.value,
         latest_version: latestVersion.value,
+        build_date: buildDate.value,
         has_update: hasUpdate.value,
         build_type: buildType.value,
         release_info: releaseInfo.value || undefined,
@@ -263,6 +265,7 @@ export const useAppStore = defineStore('app', () => {
       const data = await checkUpdatesAPI(force)
       currentVersion.value = data.current_version
       latestVersion.value = data.latest_version
+      buildDate.value = data.build_date || ''
       hasUpdate.value = data.has_update
       buildType.value = data.build_type || 'source'
       releaseInfo.value = data.release_info || null
@@ -297,6 +300,7 @@ export const useAppStore = defineStore('app', () => {
     siteName.value = config.site_name || 'Sub2API'
     siteLogo.value = config.site_logo || ''
     siteVersion.value = config.version || ''
+    buildDate.value = config.build_date || ''
     contactInfo.value = config.contact_info || ''
     apiBaseUrl.value = config.api_base_url || ''
     docUrl.value = config.doc_url || ''
@@ -365,6 +369,7 @@ export const useAppStore = defineStore('app', () => {
         backend_mode_enabled: false,
         passkey_enabled: false,
         version: siteVersion.value,
+        build_date: buildDate.value,
         balance_low_notify_enabled: false,
         account_quota_notify_enabled: false,
         balance_low_notify_threshold: 0,
@@ -460,6 +465,7 @@ export const useAppStore = defineStore('app', () => {
     versionLoading,
     currentVersion,
     latestVersion,
+    buildDate,
     hasUpdate,
     buildType,
     releaseInfo,

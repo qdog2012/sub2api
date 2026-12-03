@@ -18,6 +18,7 @@ type SettingHandler struct {
 	settingService           *service.SettingService
 	notificationEmailService *service.NotificationEmailService
 	version                  string
+	buildDate                string
 }
 
 // NewSettingHandler 创建公开设置处理器
@@ -26,6 +27,12 @@ func NewSettingHandler(settingService *service.SettingService, version string) *
 		settingService: settingService,
 		version:        version,
 	}
+}
+
+// SetBuildDate attaches the build timestamp without changing the constructor
+// signature used by existing callers and tests.
+func (h *SettingHandler) SetBuildDate(buildDate string) {
+	h.buildDate = buildDate
 }
 
 // SetNotificationEmailService attaches the public notification email service without
@@ -98,6 +105,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		PaymentEnabled:                      settings.PaymentEnabled,
 		PaymentBalanceDisabled:              settings.PaymentBalanceDisabled,
 		Version:                             h.version,
+		BuildDate:                           h.buildDate,
 		ServerTimezone:                      timezone.Name(),
 		ServerUTCOffset:                     timezone.UTCOffset(),
 		BalanceLowNotifyEnabled:             settings.BalanceLowNotifyEnabled,

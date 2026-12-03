@@ -163,9 +163,10 @@ func ProvideSystemHandler(updateService *service.UpdateService, lockService *ser
 	return admin.NewSystemHandler(updateService, lockService)
 }
 
-// ProvideSettingHandler creates SettingHandler with version from BuildInfo
+// ProvideSettingHandler creates SettingHandler with version and build date from BuildInfo
 func ProvideSettingHandler(settingService *service.SettingService, buildInfo BuildInfo, notificationEmailService *service.NotificationEmailService) *SettingHandler {
 	h := NewSettingHandler(settingService, buildInfo.Version)
+	h.SetBuildDate(buildInfo.Date)
 	h.SetNotificationEmailService(notificationEmailService)
 	return h
 }

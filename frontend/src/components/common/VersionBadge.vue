@@ -112,6 +112,9 @@
                       : t('version.upToDate')
                   }}
                 </p>
+                <p v-if="buildDate" class="mt-1 text-xs text-gray-400 dark:text-dark-500">
+                  {{ t('version.buildDate') }}: {{ formatBuildDate(buildDate) }}
+                </p>
               </div>
 
               <!-- Priority 1: Update error (must check before hasUpdate) -->
@@ -631,8 +634,8 @@
     </template>
 
     <!-- Non-admin: Simple static version text -->
-    <span v-else-if="version" class="text-xs text-gray-500 dark:text-dark-400">
-      v{{ version }}
+    <span v-else-if="version" class="text-xs text-gray-500 dark:text-dark-400" :title="buildDate ? `${t('version.buildDate')}: ${formatBuildDate(buildDate)}` : undefined">
+      v{{ version }}<span v-if="buildDate"> · {{ formatBuildDate(buildDate) }}</span>
     </span>
   </div>
 </template>
@@ -673,6 +676,7 @@ const dropdownRef = ref<HTMLElement | null>(null)
 const loading = computed(() => appStore.versionLoading)
 const currentVersion = computed(() => appStore.currentVersion || props.version || '')
 const latestVersion = computed(() => appStore.latestVersion)
+const buildDate = computed(() => appStore.buildDate)
 const hasUpdate = computed(() => appStore.hasUpdate)
 const releaseInfo = computed(() => appStore.releaseInfo)
 const buildType = computed(() => appStore.buildType)
@@ -823,6 +827,11 @@ function formatPublishedAt(publishedAt: string): string {
   const date = new Date(publishedAt)
   if (Number.isNaN(date.getTime())) return ''
   return date.toLocaleDateString()
+}
+
+function formatBuildDate(value: string): string {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
 }
 
 async function handleRollback() {

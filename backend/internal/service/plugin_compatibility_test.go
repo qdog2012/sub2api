@@ -46,3 +46,15 @@ func TestMatchesSemverRange(t *testing.T) {
 	assert.False(t, matchesSemverRange("dev", ">=0.1.0"))
 	assert.False(t, matchesSemverRange("0.1.179", "^0.1.0"))
 }
+
+func TestPluginCompatibilityUsesThreePartHostVersion(t *testing.T) {
+	manifest := testPluginManifest(nil)
+	manifest.Requires.Sub2API = ">=0.2.27 <0.3.0"
+
+	compatible := EvaluatePluginCompatibility(manifest, PluginHostInfo{Version: "0.2.27"})
+	assert.True(t, compatible.Compatible)
+
+	withBuildSuffix := EvaluatePluginCompatibility(manifest, PluginHostInfo{Version: "0.2.27.12031007"})
+	assert.False(t, withBuildSuffix.Compatible)
+	assert.Equal(t, "incompatible", withBuildSuffix.Status)
+}

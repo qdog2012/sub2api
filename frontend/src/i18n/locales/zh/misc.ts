@@ -20,6 +20,7 @@ export default {
   // Version Badge
   version: {
     currentVersion: '当前版本',
+    buildDate: '编译时间',
     latestVersion: '最新版本',
     upToDate: '已是最新版本',
     updateAvailable: '有新版本可用！',
