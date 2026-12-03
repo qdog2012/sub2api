@@ -51,6 +51,29 @@ func TestHTTPUpstreamDoCanDisableRedirectsPerRequest(t *testing.T) {
 	require.Zero(t, redirectedCalls.Load())
 }
 
+func TestResolveProtocolModeSNIUsesHTTP1WhenOpenAIHTTP2Enabled(t *testing.T) {
+	svc := &httpUpstreamService{cfg: &config.Config{
+		Gateway: config.GatewayConfig{
+			OpenAIHTTP2: config.GatewayOpenAIHTTP2Config{Enabled: true},
+		},
+	}}
+	proxyURL, err := url.Parse("sni://192.168.19.23:18884")
+	require.NoError(t, err)
+
+	mode := svc.resolveProtocolMode(service.HTTPUpstreamProfileOpenAI, proxyURL.String(), proxyURL)
+	require.Equal(t, upstreamProtocolModeOpenAIH1, mode)
+}
+
+func TestValidateRequestHostSkipsDNSValidationForSNI(t *testing.T) {
+	svc := &httpUpstreamService{cfg: &config.Config{}}
+	svc.cfg.Security.URLAllowlist.Enabled = true
+	svc.cfg.Security.URLAllowlist.AllowPrivateHosts = false
+	req, err := http.NewRequest(http.MethodGet, "https://chatgpt.com/", nil)
+	require.NoError(t, err)
+
+	require.NoError(t, svc.validateRequestHost(req, "sni://192.168.19.23:18884"))
+}
+
 func TestHTTPUpstreamDoWithTLSPlainHTTPUsesConfiguredHTTPProxy(t *testing.T) {
 	var upstreamCalls atomic.Int64
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -1019,11 +1042,11 @@ func TestHTTPUpstreamPublicHostsOnlyValidatesEveryRedirectHop(t *testing.T) {
 
 	plain, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://cdn.example.com/a.png", nil)
 	require.NoError(t, err)
-	require.Same(t, base, upstream.httpClientForUpstreamRequest(base, plain))
+	require.Same(t, base, upstream.httpClientForUpstreamRequest(base, plain, ""))
 
 	guarded, err := http.NewRequestWithContext(service.WithHTTPUpstreamPublicHostsOnly(t.Context()), http.MethodGet, "https://cdn.example.com/a.png", nil)
 	require.NoError(t, err)
-	client := upstream.httpClientForUpstreamRequest(base, guarded)
+	client := upstream.httpClientForUpstreamRequest(base, guarded, "")
 	require.NotSame(t, base, client)
 	require.NotNil(t, client.CheckRedirect)
 	require.Nil(t, base.CheckRedirect, "the cached client must stay untouched")

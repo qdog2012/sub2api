@@ -90,7 +90,7 @@ func buildClient(opts Options) (*http.Client, error) {
 	}
 
 	var rt http.RoundTripper = transport
-	if opts.ValidateResolvedIP && !opts.AllowPrivateHosts {
+	if opts.ValidateResolvedIP && !opts.AllowPrivateHosts && !isSNIProxyURL(opts.ProxyURL) {
 		rt = newValidatedTransport(transport)
 	}
 	rt = servertiming.WrapRoundTripper(rt)
@@ -98,6 +98,11 @@ func buildClient(opts Options) (*http.Client, error) {
 		Transport: rt,
 		Timeout:   opts.Timeout,
 	}, nil
+}
+
+func isSNIProxyURL(raw string) bool {
+	_, parsed, err := proxyurl.Parse(raw)
+	return err == nil && parsed != nil && strings.EqualFold(parsed.Scheme, "sni")
 }
 
 func buildTransport(opts Options) (*http.Transport, error) {

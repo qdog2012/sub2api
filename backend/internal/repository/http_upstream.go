@@ -201,7 +201,7 @@ func NewHTTPUpstream(cfg *config.Config) service.HTTPUpstream {
 //   - inFlight > 0 的客户端不会被淘汰，确保活跃请求不被中断
 func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID int64, accountConcurrency int) (*http.Response, error) {
 	applyGrokCLIProxyHeaders(req)
-	if err := s.validateRequestHost(req); err != nil {
+	if err := s.validateRequestHost(req, proxyURL); err != nil {
 		return nil, err
 	}
 	profile := service.HTTPUpstreamProfileDefault
@@ -216,7 +216,7 @@ func (s *httpUpstreamService) Do(req *http.Request, proxyURL string, accountID i
 	}
 
 	// 执行请求
-	client := s.httpClientForUpstreamRequest(entry.client, req)
+	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
 	client = httpClientWithGrokAccessDeniedFallback(client)
 	resp, err := doUpstreamRequest(client, req, s.upstreamDrainTimeout())
 	if err != nil {
@@ -267,7 +267,7 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 	}
 	slog.Debug("tls_fingerprint_enabled", "account_id", accountID, "target", targetHost, "proxy", proxyInfo, "profile", profile.Name)
 
-	if err := s.validateRequestHost(req); err != nil {
+	if err := s.validateRequestHost(req, proxyURL); err != nil {
 		return nil, err
 	}
 
@@ -277,7 +277,7 @@ func (s *httpUpstreamService) DoWithTLS(req *http.Request, proxyURL string, acco
 		return nil, err
 	}
 
-	client := s.httpClientForUpstreamRequest(entry.client, req)
+	client := s.httpClientForUpstreamRequest(entry.client, req, proxyURL)
 	client = httpClientWithGrokAccessDeniedFallback(client)
 	resp, err := doUpstreamRequest(client, req, s.upstreamDrainTimeout())
 	if err != nil {
@@ -358,7 +358,7 @@ func (b *cancelOnCloseBody) Close() error {
 
 // httpClientForUpstreamRequest 按请求上下文的标记派生客户端：禁用重定向，或对重定向的每一跳做主机校验。
 // 派生的克隆与缓存客户端共享 Transport；未打标记时原样返回。
-func (s *httpUpstreamService) httpClientForUpstreamRequest(client *http.Client, req *http.Request) *http.Client {
+func (s *httpUpstreamService) httpClientForUpstreamRequest(client *http.Client, req *http.Request, proxyURL string) *http.Client {
 	if client == nil || req == nil {
 		return client
 	}
@@ -372,7 +372,7 @@ func (s *httpUpstreamService) httpClientForUpstreamRequest(client *http.Client, 
 		return &clone
 	case service.HTTPUpstreamPublicHostsOnly(ctx) && client.CheckRedirect == nil:
 		clone := *client
-		clone.CheckRedirect = s.redirectChecker
+		clone.CheckRedirect = s.redirectCheckerForProxy(proxyURL)
 		return &clone
 	default:
 		return client
@@ -632,7 +632,7 @@ func (s *httpUpstreamService) getClientEntryWithTLS(proxyURL string, accountID i
 
 	client := &http.Client{Transport: transport}
 	if s.shouldValidateResolvedIP() {
-		client.CheckRedirect = s.redirectChecker
+		client.CheckRedirect = s.redirectCheckerForProxy(proxyURL)
 	}
 
 	entry := &upstreamClientEntry{
@@ -664,9 +664,16 @@ func (s *httpUpstreamService) shouldValidateResolvedIP() bool {
 
 // validateRequestHost 校验请求主机的解析结果不落在回环、私网、链路本地或未指定地址。
 // 是否全局启用由 security.url_allowlist 决定；带 WithHTTPUpstreamPublicHostsOnly 标记的请求无论配置如何都校验。
-func (s *httpUpstreamService) validateRequestHost(req *http.Request) error {
+func (s *httpUpstreamService) validateRequestHost(req *http.Request, proxyURLs ...string) error {
 	publicHostsOnly := req != nil && service.HTTPUpstreamPublicHostsOnly(req.Context())
 	if !s.shouldValidateResolvedIP() && !publicHostsOnly {
+		return nil
+	}
+	if len(proxyURLs) > 0 && isSNIProxyURL(proxyURLs[0]) {
+		// SNI mode never dials req.URL.Hostname. It connects to the configured
+		// IP:port and uses the request host only as TLS SNI, so resolving the
+		// request domain here adds avoidable DNS latency and can block when the
+		// local resolver cannot reach that domain.
 		return nil
 	}
 	if req == nil || req.URL == nil {
@@ -682,11 +689,22 @@ func (s *httpUpstreamService) validateRequestHost(req *http.Request) error {
 	return nil
 }
 
+func isSNIProxyURL(raw string) bool {
+	_, parsed, err := proxyurl.Parse(raw)
+	return err == nil && parsed != nil && strings.EqualFold(parsed.Scheme, "sni")
+}
+
 func (s *httpUpstreamService) redirectChecker(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
-		return errors.New("stopped after 10 redirects")
+	return s.redirectCheckerForProxy("")(req, via)
+}
+
+func (s *httpUpstreamService) redirectCheckerForProxy(proxyURL string) func(*http.Request, []*http.Request) error {
+	return func(req *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("stopped after 10 redirects")
+		}
+		return s.validateRequestHost(req, proxyURL)
 	}
-	return s.validateRequestHost(req)
 }
 
 // acquireClient 获取或创建客户端，并标记为进行中请求
@@ -787,7 +805,7 @@ func (s *httpUpstreamService) getClientEntry(proxyURL string, accountID int64, a
 	}
 	client := &http.Client{Transport: transport}
 	if s.shouldValidateResolvedIP() {
-		client.CheckRedirect = s.redirectChecker
+		client.CheckRedirect = s.redirectCheckerForProxy(proxyURL)
 	}
 	entry := &upstreamClientEntry{
 		client:       client,
@@ -1087,6 +1105,14 @@ func (s *httpUpstreamService) resolveProtocolMode(profile service.HTTPUpstreamPr
 		return upstreamProtocolModeOpenAIH2
 	}
 	scheme := strings.ToLower(parsedProxy.Scheme)
+	if scheme == "sni" {
+		// SNI mode targets a fixed TLS endpoint that may only provide an
+		// HTTP/1.1 origin behind the shared SSL port. Forcing HTTP/2 here can
+		// leave the request waiting for the endpoint's protocol response for
+		// the full handshake/header timeout, while curl --connect-to uses the
+		// endpoint's working HTTP/1.1 path immediately.
+		return upstreamProtocolModeOpenAIH1
+	}
 	if scheme != "http" && scheme != "https" {
 		return upstreamProtocolModeOpenAIH2
 	}
